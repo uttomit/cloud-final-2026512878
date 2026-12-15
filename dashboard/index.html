@@ -1,0 +1,862 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UTTOM IoT | Monitoring Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --bg: #07111f;
+    --panel: #101e30;
+    --panel2: #14263b;
+    --border: #243a53;
+    --text: #edf5ff;
+    --muted: #91a6bd;
+    --blue: #3988ff;
+    --cyan: #28c6d8;
+    --green: #28c78b;
+    --red: #ff6577;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', Arial, sans-serif;
+    min-height: 100vh;
+}
+
+.layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* SIDEBAR */
+
+.sidebar {
+    width: 250px;
+    background: #0c192a;
+    border-right: 1px solid var(--border);
+    padding: 28px 18px;
+    position: fixed;
+    height: 100vh;
+}
+
+.logo {
+    font-size: 25px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.logo span {
+    color: var(--cyan);
+}
+
+.sidebar-subtitle {
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 2px;
+    margin-bottom: 40px;
+}
+
+.nav-title {
+    font-size: 11px;
+    color: #6f879f;
+    letter-spacing: 2px;
+    margin: 25px 10px 12px;
+}
+
+.sidebar a {
+    display: block;
+    padding: 13px 14px;
+    margin: 5px 0;
+    color: var(--muted);
+    text-decoration: none;
+    border-radius: 9px;
+    font-size: 14px;
+    transition: .2s;
+}
+
+.sidebar a:hover,
+.sidebar a.active {
+    background: #1b4779;
+    color: white;
+}
+
+/* MAIN */
+
+.main {
+    margin-left: 250px;
+    width: calc(100% - 250px);
+    padding: 30px;
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 35px;
+}
+
+.topbar h2 {
+    font-size: 23px;
+}
+
+.clock {
+    color: var(--cyan);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* HEADER */
+
+.eyebrow {
+    color: var(--cyan);
+    font-size: 11px;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+}
+
+.page-title {
+    font-size: 32px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.description {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 25px;
+}
+
+/* DEVICE */
+
+.device-card {
+    background: linear-gradient(120deg, #142b46, #101e30);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.device-info {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.device-icon {
+    background: #28c6d81c;
+    color: var(--cyan);
+    padding: 15px;
+    border-radius: 12px;
+    font-size: 25px;
+}
+
+.device-info h3 {
+    margin-bottom: 5px;
+}
+
+.device-info p {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.status {
+    padding: 8px 14px;
+    background: #28c78b1c;
+    color: #65e8b0;
+    border: 1px solid #28c78b50;
+    border-radius: 25px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.status.offline {
+    background: #ff65771c;
+    color: var(--red);
+    border-color: #ff657750;
+}
+
+/* SENSOR CARDS */
+
+.section-heading {
+    font-size: 18px;
+    margin-bottom: 18px;
+}
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.metric-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 23px;
+    position: relative;
+    overflow: hidden;
+}
+
+.metric-card::before {
+    content: "";
+    position: absolute;
+    height: 3px;
+    top: 0;
+    left: 0;
+    width: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--cyan));
+}
+
+.metric-icon {
+    font-size: 27px;
+    margin-bottom: 12px;
+}
+
+.metric-label {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.metric-value {
+    font-size: 38px;
+    font-weight: 800;
+    margin: 10px 0;
+}
+
+.metric-value span {
+    font-size: 17px;
+    color: var(--muted);
+}
+
+.metric-note {
+    color: var(--green);
+    font-size: 12px;
+}
+
+/* CHARTS */
+
+.charts {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.chart-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 22px;
+    border-radius: 15px;
+    min-width: 0;
+}
+
+.chart-card h3 {
+    margin-bottom: 20px;
+    font-size: 15px;
+}
+
+.chart-container {
+    height: 250px;
+    position: relative;
+}
+
+/* TABLE */
+
+.history-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    padding: 22px;
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 500px;
+    margin-top: 15px;
+}
+
+th, td {
+    padding: 15px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+}
+
+th {
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+}
+
+td {
+    color: var(--text);
+}
+
+.received {
+    color: var(--green);
+    font-weight: 600;
+}
+
+/* FOOTER */
+
+footer {
+    margin-top: 30px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 20px;
+    border-top: 1px solid var(--border);
+}
+
+/* RESPONSIVE */
+
+@media(max-width: 850px) {
+    .sidebar {
+        width: 190px;
+    }
+
+    .main {
+        margin-left: 190px;
+        width: calc(100% - 190px);
+        padding: 20px;
+    }
+
+    .charts {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media(max-width: 600px) {
+    .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+        padding: 15px;
+    }
+
+    .sidebar-subtitle,
+    .nav-title {
+        display: none;
+    }
+
+    .sidebar a {
+        display: inline-block;
+        padding: 9px;
+        font-size: 12px;
+    }
+
+    .layout {
+        display: block;
+    }
+
+    .main {
+        margin-left: 0;
+        width: 100%;
+        padding: 17px;
+    }
+
+    .metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .device-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .page-title {
+        font-size: 25px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="layout">
+
+<!-- SIDEBAR -->
+
+<aside class="sidebar">
+
+    <div class="logo">UTTOM <span>IoT</span></div>
+
+    <div class="sidebar-subtitle">
+        MONITORING SYSTEM
+    </div>
+
+    <div class="nav-title">WORKSPACE</div>
+
+    <a href="#dashboard" class="active">▦ Dashboard</a>
+    <a href="#analytics">⌁ Analytics</a>
+    <a href="#device">▣ Device Status</a>
+    <a href="#history">◷ Sensor History</a>
+
+    <div class="nav-title">DEVICE</div>
+
+    <a href="#device">ESP32-S3</a>
+    <a href="#dashboard">DHT22 Sensor</a>
+
+</aside>
+
+<!-- MAIN CONTENT -->
+
+<main class="main">
+
+    <div class="topbar">
+
+        <div>
+            <div class="eyebrow">IOT / OVERVIEW</div>
+            <h2>Monitoring Dashboard</h2>
+        </div>
+
+        <div class="clock" id="clock">
+            00:00:00
+        </div>
+
+    </div>
+
+    <section id="dashboard">
+
+        <div class="page-title">
+            Monitoring Dashboard
+        </div>
+
+        <p class="description">
+            ESP32-S3 Environmental Monitoring System
+        </p>
+
+    </section>
+
+    <!-- DEVICE STATUS -->
+
+    <section class="device-card" id="device">
+
+        <div class="device-info">
+
+            <div class="device-icon">▣</div>
+
+            <div>
+                <h3>ESP32-S3 + DHT22</h3>
+                <p>Device ID: <span id="deviceId">s11-2026512878</span></p>
+                <p id="lastUpdate">Waiting for sensor data...</p>
+            </div>
+
+        </div>
+
+        <div class="status offline" id="connectionStatus">
+            Connecting...
+        </div>
+
+    </section>
+
+    <!-- SENSOR METRICS -->
+
+    <h3 class="section-heading">Environmental Monitoring</h3>
+
+    <section class="metrics">
+
+        <div class="metric-card">
+
+            <div class="metric-icon">🌡️</div>
+
+            <div class="metric-label">TEMPERATURE</div>
+
+            <div class="metric-value">
+                <span id="temperature">--</span>
+                <span>°C</span>
+            </div>
+
+            <div class="metric-note">
+                DHT22 Temperature Reading
+            </div>
+
+        </div>
+
+        <div class="metric-card">
+
+            <div class="metric-icon">💧</div>
+
+            <div class="metric-label">HUMIDITY</div>
+
+            <div class="metric-value">
+                <span id="humidity">--</span>
+                <span>%</span>
+            </div>
+
+            <div class="metric-note">
+                DHT22 Humidity Reading
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- ANALYTICS -->
+
+    <section id="analytics">
+
+        <h3 class="section-heading">
+            Sensor Analytics
+        </h3>
+
+        <div class="charts">
+
+            <div class="chart-card">
+
+                <h3>Temperature History (°C)</h3>
+
+                <div class="chart-container">
+                    <canvas id="temperatureChart"></canvas>
+                </div>
+
+            </div>
+
+            <div class="chart-card">
+
+                <h3>Humidity History (%)</h3>
+
+                <div class="chart-container">
+                    <canvas id="humidityChart"></canvas>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- SENSOR HISTORY -->
+
+    <section class="history-card" id="history">
+
+        <h3 class="section-heading">
+            Recent Sensor History
+        </h3>
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Temperature</th>
+                    <th>Humidity</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody id="historyTable">
+
+                <tr>
+                    <td colspan="4">Waiting for sensor data...</td>
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </section>
+
+    <footer>
+        UTTOM IoT Monitoring System |
+        ESP32-S3 + DHT22 + Microsoft Azure
+    </footer>
+
+</main>
+</div>
+
+<script>
+
+/* =========================================
+   AZURE API CONFIGURATION
+========================================= */
+
+/*
+   IMPORTANT:
+   Put your Azure Function HTTP API URL here.
+
+   Expected JSON response:
+   {
+      "temperature": 24.0,
+      "humidity": 40.0,
+      "deviceId": "s11-2026512878",
+      "timestamp": "2026-12-15T10:30:00Z"
+   }
+
+   Keep Azure keys and connection strings
+   on the backend. Never put them here.
+*/
+
+const API_URL = "";
+
+/*
+   Demo mode:
+   true  = display simulated sensor readings
+   false = use the Azure API only
+*/
+
+const DEMO_MODE = true;
+
+const REFRESH_INTERVAL = 5000;
+
+/* =========================================
+   CHART CONFIGURATION
+========================================= */
+
+const labels = [];
+const temperatureData = [];
+const humidityData = [];
+
+const commonOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 300 },
+    plugins: {
+        legend: {
+            labels: { color: "#edf5ff" }
+        }
+    },
+    scales: {
+        x: {
+            ticks: { color: "#91a6bd" },
+            grid: { color: "#243a53" }
+        },
+        y: {
+            ticks: { color: "#91a6bd" },
+            grid: { color: "#243a53" }
+        }
+    }
+};
+
+const temperatureChart = new Chart(
+    document.getElementById("temperatureChart"),
+    {
+        type: "line",
+        data: {
+            labels: labels,
+            datasets: [{
+                label: "Temperature °C",
+                data: temperatureData,
+                borderColor: "#3988ff",
+                backgroundColor: "rgba(57,136,255,.15)",
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: commonOptions
+    }
+);
+
+const humidityChart = new Chart(
+    document.getElementById("humidityChart"),
+    {
+        type: "line",
+        data: {
+            labels: labels,
+            datasets: [{
+                label: "Humidity %",
+                data: humidityData,
+                borderColor: "#28c6d8",
+                backgroundColor: "rgba(40,198,216,.15)",
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: commonOptions
+    }
+);
+
+/* =========================================
+   CLOCK
+========================================= */
+
+function updateClock() {
+
+    const now = new Date();
+
+    document.getElementById("clock").textContent =
+        now.toLocaleTimeString();
+
+}
+
+setInterval(updateClock, 1000);
+updateClock();
+
+/* =========================================
+   UPDATE DASHBOARD
+========================================= */
+
+function updateDashboard(data) {
+
+    const temp = Number(data.temperature);
+    const hum = Number(data.humidity);
+
+    if (!Number.isFinite(temp) ||
+        !Number.isFinite(hum) ||
+        hum < 0 || hum > 100) {
+        throw new Error("Invalid sensor values");
+    }
+
+    document.getElementById("temperature").textContent =
+        temp.toFixed(1);
+
+    document.getElementById("humidity").textContent =
+        hum.toFixed(1);
+
+    if (data.deviceId) {
+        document.getElementById("deviceId").textContent =
+            data.deviceId;
+    }
+
+    const timestamp = data.timestamp
+        ? new Date(data.timestamp)
+        : new Date();
+
+    document.getElementById("lastUpdate").textContent =
+        "Last update: " + timestamp.toLocaleString();
+
+    const status = document.getElementById("connectionStatus");
+
+    status.textContent = "Connected";
+    status.classList.remove("offline");
+
+    const timeLabel = timestamp.toLocaleTimeString();
+
+    labels.push(timeLabel);
+    temperatureData.push(temp);
+    humidityData.push(hum);
+
+    // Keep only the latest 15 readings.
+
+    if (labels.length > 15) {
+        labels.shift();
+        temperatureData.shift();
+        humidityData.shift();
+    }
+
+    temperatureChart.update();
+    humidityChart.update();
+
+    // Add sensor history.
+
+    const table = document.getElementById("historyTable");
+
+    if (table.children.length === 1 &&
+        table.textContent.includes("Waiting")) {
+        table.innerHTML = "";
+    }
+
+    const row = table.insertRow(0);
+
+    row.innerHTML = `
+        <td>${timeLabel}</td>
+        <td>${temp.toFixed(1)} °C</td>
+        <td>${hum.toFixed(1)} %</td>
+        <td class="received">Received</td>
+    `;
+
+    // Keep the latest 10 rows.
+
+    while (table.rows.length > 10) {
+        table.deleteRow(10);
+    }
+}
+
+/* =========================================
+   DEMO SENSOR DATA
+========================================= */
+
+function generateDemoData() {
+
+    return {
+        temperature: 24 + (Math.random() * 2 - 1),
+        humidity: 40 + (Math.random() * 4 - 2),
+        deviceId: "s11-2026512878",
+        timestamp: new Date().toISOString()
+    };
+
+}
+
+/* =========================================
+   FETCH AZURE DATA
+========================================= */
+
+async function fetchAzureData() {
+
+    try {
+
+        if (!API_URL) {
+            throw new Error("Azure API URL not configured");
+        }
+
+        const response = await fetch(API_URL, {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            },
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("Azure API error: " + response.status);
+        }
+
+        const data = await response.json();
+
+        updateDashboard(data);
+
+    } catch (error) {
+
+        console.error("Azure connection:", error.message);
+
+        const status = document.getElementById("connectionStatus");
+
+        if (DEMO_MODE && !API_URL) {
+
+            updateDashboard(generateDemoData());
+
+        } else {
+
+            status.textContent = "API unavailable";
+            status.classList.add("offline");
+
+        }
+
+    }
+
+}
+
+/* =========================================
+   START DASHBOARD
+========================================= */
+
+fetchAzureData();
+
+setInterval(fetchAzureData, REFRESH_INTERVAL);
+
+</script>
+
+</body>
+</html>
