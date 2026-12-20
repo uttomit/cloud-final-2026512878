@@ -1,0 +1,103 @@
+{
+    "definition": {
+        "metadata": {
+            "notes": {}
+        },
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "triggers": {
+            "When_an_HTTP_request_is_received": {
+                "type": "Request",
+                "kind": "Http",
+                "inputs": {
+                    "schema": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "subject": {
+                                    "type": "string"
+                                },
+                                "eventType": {
+                                    "type": "string"
+                                },
+                                "eventTime": {
+                                    "type": "string"
+                                },
+                                "data": {
+                                    "type": "object",
+                                    "properties": {
+                                        "body": {
+                                            "type": "object",
+                                            "properties": {
+                                                "deviceId": {
+                                                    "type": "string"
+                                                },
+                                                "scenario": {
+                                                    "type": "string"
+                                                },
+                                                "temperature": {
+                                                    "type": "number"
+                                                },
+                                                "humidity": {
+                                                    "type": "number"
+                                                },
+                                                "msgCount": {
+                                                    "type": "integer"
+                                                },
+                                                "timestamp": {
+                                                    "type": "integer"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "actions": {
+            "Send_an_email_(V2)": {
+                "runAfter": {},
+                "type": "ApiConnection",
+                "inputs": {
+                    "host": {
+                        "connection": {
+                            "name": "@parameters('$connections')['outlook']['connectionId']"
+                        }
+                    },
+                    "method": "post",
+                    "body": {
+                        "To": "uomrrr@gmail.com",
+                        "Subject": "[S11] Library ALERT: @{triggerBody()?[0]?['data']?['body']?['temperature']} C, @{triggerBody()?[0]?['data']?['body']?['humidity']} %",
+                        "Body": "<p><b>Library humidity alert</b></p><p>Device: @{triggerBody()?[0]?['data']?['body']?['deviceId']}<br>Temperature: @{triggerBody()?[0]?['data']?['body']?['temperature']} °C<br>Humidity: @{triggerBody()?[0]?['data']?['body']?['humidity']} %<br>Time (KST): @{convertTimeZone(triggerBody()?[0]?['eventTime'], 'UTC', 'Korea Standard Time', 'yyyy-MM-dd HH:mm:ss')}</p><p>Rule: humidity &gt; 55 %</p>",
+                        "Importance": "Normal"
+                    },
+                    "path": "/v2/Mail"
+                }
+            }
+        },
+        "outputs": {},
+        "parameters": {
+            "$connections": {
+                "type": "Object",
+                "defaultValue": {}
+            }
+        }
+    },
+    "parameters": {
+        "$connections": {
+            "type": "Object",
+            "value": {
+                "outlook": {
+                    "id": "/subscriptions/66ee50c2-e4e6-4c4b-b5c9-5251f92f6f20/providers/Microsoft.Web/locations/japaneast/managedApis/outlook",
+                    "connectionId": "/subscriptions/66ee50c2-e4e6-4c4b-b5c9-5251f92f6f20/resourceGroups/S11-ResourceGroup/providers/Microsoft.Web/connections/outlook",
+                    "connectionName": "outlook",
+                    "connectionProperties": {}
+                }
+            }
+        }
+    }
+}

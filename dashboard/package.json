@@ -1,0 +1,16 @@
+{
+  "name": "cloud-final-2026512878",
+  "version": "1.0.0",
+  "description": "S11 Rare Books Library dashboard (Electron)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": ["azure", "iot", "signalr", "dashboard"],
+  "author": "Roy Uttom (2026512878)",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "bindings": [
+    {
+      "type": "httpTrigger",
+      "direction": "in",
+      "name": "req",
+      "authLevel": "function",
+      "methods": ["get"]
+    },
+    { "type": "http", "direction": "out", "name": "res" },
+    {
+      "type": "cosmosDB",
+      "direction": "in",
+      "name": "readings",
+      "databaseName": "SenseCloudDB",
+      "containerName": "SensorData",
+      "connection": "s11-2026512878_DOCUMENTDB",
+      "sqlQuery": "SELECT TOP 1000 c.id, c.deviceId, c.temperature, c.humidity, c.dewPoint, c.status, c.highTemp, c.humidityAlert, c.timestamp, c._ts FROM c ORDER BY c._ts DESC"
+
+    }
+  ]
+}

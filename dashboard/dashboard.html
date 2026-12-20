@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SenseCloud Dashboard - S11 Rare Books Library</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; background: #f4f6f8; color: #222; }
+    h1 { margin: 0 0 4px; }
+    #status { color: #666; margin-bottom: 20px; }
+    #status.error { color: #c62828; }
+    #status.live { color: #2e7d32; }
+    .cards { display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+    .card, .chart-box, .table-box { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .card { flex: 1; min-width: 180px; }
+    .label { color: #666; font-size: 14px; }
+    .value { font-size: 40px; font-weight: bold; }
+    .value.small { font-size: 28px; }
+    .hot { color: #c62828; }
+    .safe { color: #2e7d32; }
+    .dry { color: #ef6c00; }
+    .chart-box { height: 300px; margin-bottom: 20px; position: relative; }
+    .table-box { margin-bottom: 20px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-bottom: 1px solid #ddd; padding: 6px 8px; text-align: left; }
+    tr.hot td { color: #c62828; }
+    tr.new { background: #fff6cc; }
+    .history-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 12px; }
+    .history-controls button { padding: 6px 14px; cursor: pointer; }
+    .history-chart { height: 300px; position: relative; }
+  </style>
+</head>
+<body>
+  <h1>SenseCloud Live Dashboard</h1>
+  <div id="status">Loading...</div>
+
+  <div class="cards">
+    <div class="card"><div class="label">Temperature</div><div class="value" id="temp">--</div></div>
+    <div class="card"><div class="label">Humidity</div><div class="value" id="hum">--</div></div>
+    <div class="card"><div class="label">Dew point</div><div class="value" id="dew">--</div></div>
+    <div class="card"><div class="label">Status</div><div class="value small" id="state">--</div></div>
+    <div class="card">
+      <div class="label">Dew point, last 10 readings</div>
+      <div class="value small">
+        Min <span id="dewMin">--</span><br>
+        Max <span id="dewMax">--</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-box"><canvas id="chart"></canvas></div>
+
+  <div class="table-box">
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th><th>Device</th><th>Temp (°C)</th>
+          <th>Humidity (%)</th><th>Dew point (°C)</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <!-- C3: history chart for a chosen time range -->
+  <div class="table-box">
+    <h3 style="margin-top:0">Dew point history</h3>
+    <div class="history-controls">
+      <label>From <input type="datetime-local" id="fromDt"></label>
+      <label>To <input type="datetime-local" id="toDt"></label>
+      <button id="loadHistoryBtn">Load history</button>
+      <span id="historyInfo"></span>
+    </div>
+    <div class="history-chart"><canvas id="historyChart"></canvas></div>
+  </div>
+
+  <script>
+    const FUNCTION_APP_URL = "https://s11-2026512878-dfd8bqdyangggren.japaneast-01.azurewebsites.net";
+    const API_URL = "https://s11-2026512878-dfd8bqdyangggren.japaneast-01.azurewebsites.net/api/readings?code=h-p_soDTivCOfw2w6_YBWen6gLlKxJqU3Qhsy1Lzb-8CAzFucQTRNg==";        // .../api/readings?code=...
+    const HISTORY_URL = "https://s11-2026512878-dfd8bqdyangggren.japaneast-01.azurewebsites.net/api/getHistory?code=baInacmouLBtOEDAjeOE5alzMiWGdS-wrOSopApYqJPcAzFuYqjf5A==";  // .../api/getHistory?code=...
+    const HUMIDITY_LIMIT = 55;   // S11 alert rule: humidity > 55 %
+    const MAX_POINTS = 20;       // points kept in chart and table
+    const WINDOW_SIZE = 10;      // readings used for dew point min/max
+
+    const statusEl = document.getElementById("status");
+    const tempEl = document.getElementById("temp");
+    const humEl = document.getElementById("hum");
+    const dewEl = document.getElementById("dew");
+    const stateEl = document.getElementById("state");
+    const dewMinEl = document.getElementById("dewMin");
+    const dewMaxEl = document.getElementById("dewMax");
+    const rowsEl = document.getElementById("rows");
+    const fromEl = document.getElementById("fromDt");
+    const toEl = document.getElementById("toDt");
+
+    const dewHistory = [];       // dew point values in chronological order
+    const seen = new Set();      // keys of readings already shown (avoids duplicates)
+
+    const chart = new Chart(document.getElementById("chart"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          { label: "Temperature (°C)", data: [], borderColor: "#e53935", yAxisID: "yTemp" },
+          { label: "Dew point (°C)", data: [], borderColor: "#8e24aa", yAxisID: "yTemp" },
+          { label: "Humidity (%)", data: [], borderColor: "#1e88e5", yAxisID: "yHum" }
+        ]
+      },
+      options: {
+        animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          yTemp: { position: "left", min: 0, max: 100, title: { display: true, text: "°C" } },
+          yHum: { position: "right", min: 0, max: 100, title: { display: true, text: "%" }, grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+
+    // History chart (C3)
+    const historyChart = new Chart(document.getElementById("historyChart"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [{ label: "Dew point (°C)", data: [], borderColor: "#8e24aa", tension: 0.2 }]
+      },
+      options: {
+        animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { title: { display: true, text: "°C" } } }
+      }
+    });
+
+    // Format a Date for a datetime-local input (local time)
+    function toLocalInput(d) {
+      const p = n => String(n).padStart(2, "0");
+      return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+             "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+    }
+
+    // Default range: last 24 hours up to 1 hour from now
+    (function setDefaultRange() {
+      const now = new Date();
+      fromEl.value = toLocalInput(new Date(now.getTime() - 24 * 3600 * 1000));
+      toEl.value = toLocalInput(new Date(now.getTime() + 3600 * 1000));
+    })();
+
+    // Return a Date; the device sends epoch seconds, so convert to milliseconds
+    function getDate(r) {
+      const t = r.receivedAt || r.timestamp;
+      if (typeof t === "number" && t < 1e12) return new Date(t * 1000);
+      return new Date(t);
+    }
+
+    // Dew point using the S11 formula, rounded to 2 decimals
+    function calcDewPoint(t, rh) {
+      const g = Math.log(rh / 100) + (17.62 * t) / (243.12 + t);
+      return Math.round(((243.12 * g) / (17.62 - g)) * 100) / 100;
+    }
+
+    // Status bands: below 2 DRY, 2 up to 10 SAFE, 10 or higher FOXING RISK
+    function calcStatus(dp) {
+      if (dp < 2) return "DRY";
+      if (dp < 10) return "SAFE";
+      return "FOXING RISK";
+    }
+
+    function statusClass(s) {
+      if (s === "FOXING RISK") return "hot";
+      if (s === "DRY") return "dry";
+      return "safe";
+    }
+
+    function setStatus(text, cls) {
+      statusEl.className = cls || "";
+      statusEl.textContent = text;
+    }
+
+    function updateDewWidget() {
+      const last = dewHistory.slice(-WINDOW_SIZE);
+      if (last.length === 0) return;
+      dewMinEl.textContent = Math.min(...last).toFixed(2) + " °C";
+      dewMaxEl.textContent = Math.max(...last).toFixed(2) + " °C";
+    }
+
+    function addReading(r, isNew) {
+      const temp = Number(r.temperature);
+      const hum = Number(r.humidity);
+
+      // Skip a reading that was already shown (history and SignalR can overlap)
+      const key = r.id || (r.deviceId + "|" + (r.timestamp || r.receivedAt) + "|" + r.msgCount);
+      if (seen.has(key)) return;
+      seen.add(key);
+
+      // Use values from the backend when present, otherwise compute here
+      const dew = Number.isFinite(Number(r.dewPoint)) && r.dewPoint !== null
+        ? Number(r.dewPoint) : calcDewPoint(temp, hum);
+      const state = r.status || calcStatus(Math.round(dew * 100) / 100);
+      const isAlert = hum > HUMIDITY_LIMIT;
+      const timeStr = getDate(r).toLocaleTimeString();
+
+      // Cards
+      tempEl.textContent = temp.toFixed(1) + " °C";
+      humEl.textContent = hum.toFixed(1) + " %";
+      humEl.classList.toggle("hot", isAlert);
+      dewEl.textContent = dew.toFixed(2) + " °C";
+      stateEl.textContent = state;
+      stateEl.className = "value small " + statusClass(state);
+
+      // Dew point min/max over the last 10 readings
+      dewHistory.push(dew);
+      updateDewWidget();
+
+      // Chart
+      chart.data.labels.push(timeStr);
+      chart.data.datasets[0].data.push(temp);
+      chart.data.datasets[1].data.push(dew);
+      chart.data.datasets[2].data.push(hum);
+      while (chart.data.labels.length > MAX_POINTS) {
+        chart.data.labels.shift();
+        chart.data.datasets.forEach(d => d.data.shift());
+      }
+      chart.update();
+
+      // Table (newest row on top)
+      const tr = document.createElement("tr");
+      if (isAlert) tr.classList.add("hot");
+      if (isNew) tr.classList.add("new");
+      tr.innerHTML =
+        `<td>${timeStr}</td><td>${r.deviceId || "-"}</td><td>${temp.toFixed(1)}</td>` +
+        `<td>${hum.toFixed(1)}</td><td>${dew.toFixed(2)}</td><td>${state}</td>`;
+      rowsEl.prepend(tr);
+      while (rowsEl.rows.length > MAX_POINTS) rowsEl.deleteRow(-1);
+    }
+
+    // 1. Load recent readings once
+    async function loadRecent() {
+      const response = await fetch(API_URL);
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+
+      // The API returns newest first, so reverse to add oldest first
+      const readings = data.readings.slice(0, MAX_POINTS).reverse();
+      if (readings.length === 0) {
+        setStatus("No readings yet. Waiting for live data...");
+        return;
+      }
+      readings.forEach(r => addReading(r, false));
+    }
+
+    // 2. SignalR live connection
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl(`${FUNCTION_APP_URL}/api`, { withCredentials: false })
+      .withAutomaticReconnect()
+      .configureLogging(signalR.LogLevel.Information)
+      .build();
+
+    connection.on("newReading", r => {
+      addReading(r, true);
+      setStatus("Live | Last reading: " + getDate(r).toLocaleTimeString(), "live");
+    });
+    connection.onreconnecting(() => setStatus("Reconnecting..."));
+    connection.onreconnected(() => setStatus("Live", "live"));
+    connection.onclose(() => setStatus("Disconnected", "error"));
+
+    // 3. C3: load readings for a chosen time range (epoch seconds, matches Cosmos _ts)
+    document.getElementById("loadHistoryBtn").addEventListener("click", async () => {
+      const info = document.getElementById("historyInfo");
+      const f = fromEl.value;
+      const t = toEl.value;
+      if (!f || !t) { info.textContent = "Pick both dates"; return; }
+
+      const from = Math.floor(new Date(f).getTime() / 1000);
+      const to = Math.floor(new Date(t).getTime() / 1000);
+      if (from >= to) { info.textContent = "From must be before To"; return; }
+
+      // Works whether or not the URL already contains ?code=...
+      const sep = HISTORY_URL.includes("?") ? "&" : "?";
+      const url = `${HISTORY_URL}${sep}from=${from}&to=${to}`;
+
+      info.textContent = "Loading...";
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          const hint = res.status === 404 ? " (check HISTORY_URL and that getHistory is loaded)"
+                     : res.status === 500 ? " (check getHistory function.json and logs)"
+                     : res.status === 401 ? " (check the ?code= key)" : "";
+          throw new Error("HTTP " + res.status + hint);
+        }
+        const data = await res.json();
+
+        // Keep only readings that have a dew point (newer readings)
+        const rows = data.readings.filter(r => r.dewPoint !== undefined && r.dewPoint !== null);
+        historyChart.data.labels = rows.map(r => getDate(r).toLocaleString());
+        historyChart.data.datasets[0].data = rows.map(r => r.dewPoint);
+        historyChart.update();
+        info.textContent = rows.length + " readings";
+      } catch (e) {
+        info.textContent = "Error: " + e.message;
+        console.error(e);
+      }
+    });
+
+    loadRecent()
+      .then(() => connection.start())
+      .then(() => setStatus("Live", "live"))
+      .catch(err => {
+        setStatus("Error: " + err.message + " (see console)", "error");
+        console.error(err);
+      });
+  </script>
+</body>
+</html>
